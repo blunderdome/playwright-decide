@@ -1,0 +1,8 @@
+node_modules
+dist
+test-results
+playwright-report
+example/test-results
+example/playwright-report
+*.tgz
+.DS_Store

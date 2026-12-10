@@ -1,0 +1,42 @@
+name: Release
+
+# Publishes to npm when a version tag is pushed, e.g. `npm version patch && git push --follow-tags`.
+# Uses npm trusted publishing (OIDC): no NPM_TOKEN secret. On npmjs.com, the package's
+# trusted publisher must name this repository and the workflow file `release.yml`.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write # lets npm exchange a GitHub OIDC token for a short-lived publish token
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@11
+      - run: npm ci
+      - name: Check that the tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+      # prepublishOnly runs typecheck, unit tests and build. Prereleases (1.2.0-beta.1)
+      # go to the "next" dist-tag so they don't become "latest".
+      - name: Publish
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            npm publish --provenance --access public --tag next
+          else
+            npm publish --provenance --access public
+          fi
