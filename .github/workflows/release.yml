@@ -15,12 +15,13 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-          cache: npm
+          # No dependency cache when publishing: a poisoned cache could end up in the package.
+          package-manager-cache: false
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install -g npm@11
       - run: npm ci
@@ -31,8 +32,11 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
             exit 1
           fi
-      # prepublishOnly runs typecheck, unit tests and build. Prereleases (1.2.0-beta.1)
-      # go to the "next" dist-tag so they don't become "latest".
+      # prepublishOnly covers typecheck, unit tests and build; the browser suite runs here
+      # too, so a release never ships without it (offline stand-in provider, no API keys).
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      # Prereleases (1.2.0-beta.1) go to the "next" dist-tag so they don't become "latest".
       - name: Publish
         run: |
           if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
